@@ -33,10 +33,15 @@
       </section>
       <section class="panel slip" id="slip4" hidden aria-label="The list"><span class="ph">The list</span><div class="lines" id="lines4"></div></section>
       <section class="panel reveal" id="reveal" hidden aria-label="What this floor teaches">
-        <span class="ph">Under the labels</span>
-        <div class="map" id="revealMap"></div>
-        <p class="lesson" id="revealLesson"></p>
-        <p class="next" id="nextNote"></p>
+        <header class="reveal-head">
+          <span class="ph">Under the labels</span>
+          <button class="chip" id="roomSwitch" type="button" aria-expanded="true" aria-controls="floorNotes revealActions">Show room</button>
+        </header>
+        <div class="floor-notes" id="floorNotes" tabindex="0" role="region" aria-label="Floor notes">
+          <div class="map" id="revealMap"></div>
+          <p class="lesson" id="revealLesson"></p>
+          <p class="next" id="nextNote"></p>
+        </div>
         <div class="actions" id="revealActions"></div>
       </section>
     </div>
