@@ -1,6 +1,7 @@
 // Everything on screen around the 3D view: stopwatch, choices, endings, reveal panel, labels. Also the list of floors
 // and moving between them, because a floor's reveal buttons need that.
 import { $, reduced, scene, showFloor, stage, toScreen, up, view } from "./world.js";
+import { placeLabelsApart } from "./framing.js";
 import { sleep } from "./motion.js";
 import { parkCar, ride } from "./lift.js";
 
@@ -75,12 +76,26 @@ export function revealButtons(list) {
     b.textContent = text; b.addEventListener("click", fn); acts.appendChild(b);
   });
 }
-export function clearStage() { labels(false); $("reveal").hidden = true; $("choices").innerHTML = ""; }
+function showRoom(on) {
+  $("reveal").classList.toggle("show-room", on);
+  $("roomSwitch").textContent = on ? "Read notes" : "Show room";
+  $("roomSwitch").setAttribute("aria-expanded", String(!on));
+}
+$("roomSwitch").addEventListener("click", () => showRoom(!$("reveal").classList.contains("show-room")));
+export function clearStage() {
+  labels(false);
+  $("reveal").hidden = true;
+  $("floorNotes").scrollTop = 0;
+  showRoom(false);
+  $("choices").innerHTML = "";
+}
 
 // Labels pinned to the scene: "thinking…", and the reveal's unless the floor places its own (see floor 3).
 const thinkLabel = [$("aThink"), () => up(view.thinker.group, 2.2)];
 export function placeLabels(F) {
-  for (const [el, at] of [thinkLabel, ...(F.anchors || [])]) {
+  const phoneLabels = innerWidth <= 720 && F.anchors;
+  if (phoneLabels) placeLabelsApart(F.anchors);
+  for (const [el, at] of [thinkLabel, ...(phoneLabels ? [] : F.anchors || [])]) {
     if (!el.classList.contains("on")) continue;
     const [x, y] = toScreen(at());
     el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
