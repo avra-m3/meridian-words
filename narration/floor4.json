@@ -80,14 +80,6 @@
    "[smug] Margaret's waiting on you. It's the only thing anyone is still waiting on you for.",
    "Margaret's waiting on you. It's the only thing anyone is still waiting on you for."
   ],
-  "f4w1": [
-   "[satisfied] Look at the board. Reading it out, more than six seconds a word.",
-   "Look at the board. Reading it out, more than six seconds a word."
-  ],
-  "f4w2": [
-   "[a beat, dry] With the list, four.",
-   "With the list, four."
-  ],
   "f4w3": [
    "[low, pointing it out] Blue is the work. It barely moved. Same eight people, same eight jobs. Orange is the whole office, waiting for you to finish talking.",
    "Blue is the work. It barely moved. Same eight people, same eight jobs. Orange is the whole office, waiting for you to finish talking."
@@ -135,10 +127,6 @@
   "f4x6": [
    "[warm] The card gets a little quicker. And the processor gets its hands back, for the faxes only it can answer.",
    "The card gets a little quicker. And the processor gets its hands back, for the faxes only it can answer."
-  ],
-  "f4x7": [
-   "[warm, with a parting hint of menace] Floor five is next. There's an office across the street doing exactly what we do. I'm told it's on purpose.",
-   "Floor 5 is next. There's an office across the street doing exactly what we do. I'm told it's on purpose."
   ],
   "f4idle": [
    "[mildly amused, pointing it out] Pat's name is lit. Go on. Click it.",
@@ -236,8 +224,6 @@
    "f4s6"
   ],
   "f4win": [
-   "f4w1",
-   "f4w2",
    "f4w3",
    "f4w4"
   ],
@@ -260,8 +246,7 @@
    "f4x3",
    "f4x4",
    "f4x5",
-   "f4x6",
-   "f4x7"
+   "f4x6"
   ]
  },
  "timing": {
@@ -917,94 +902,67 @@
    ]
   },
   "f4win": {
-   "dur": 29.44,
+   "dur": 21.85,
    "lines": [
-    [
-     "f4w1",
-     [
-      0.0,
-      0.32,
-      0.48,
-      0.64,
-      1.28,
-      1.84,
-      2.08,
-      2.56,
-      2.8,
-      3.12,
-      3.52,
-      4.08,
-      4.32
-     ]
-    ],
-    [
-     "f4w2",
-     [
-      5.2,
-      5.52,
-      5.76,
-      6.48
-     ]
-    ],
     [
      "f4w3",
      [
-      7.6,
-      8.24,
-      8.56,
-      8.88,
-      9.6,
-      9.84,
-      10.56,
-      11.44,
-      12.0,
-      12.56,
-      13.2,
-      13.68,
-      14.16,
-      15.36,
-      16.0,
-      16.24,
-      16.48,
-      16.88,
-      17.68,
-      18.32,
-      18.56,
-      18.88,
-      19.2,
-      19.84
+      0.12,
+      0.76,
+      1.08,
+      1.4,
+      2.12,
+      2.36,
+      3.08,
+      3.96,
+      4.52,
+      5.08,
+      5.72,
+      6.2,
+      6.68,
+      7.88,
+      8.52,
+      8.76,
+      9.0,
+      9.4,
+      10.2,
+      10.84,
+      11.08,
+      11.4,
+      11.72,
+      12.36
      ]
     ],
     [
      "f4w4",
      [
-      20.72,
-      21.04,
-      21.36,
-      21.68,
-      22.56,
-      22.8,
-      23.04,
-      23.84,
-      24.08,
-      24.72,
-      25.12,
-      25.68,
-      26.56,
-      26.96,
-      27.2,
-      27.52,
-      27.76,
-      28.08,
-      28.32,
-      28.64,
-      28.88
+      13.24,
+      13.56,
+      13.88,
+      14.2,
+      15.08,
+      15.32,
+      15.56,
+      16.36,
+      16.6,
+      17.24,
+      17.64,
+      18.2,
+      19.08,
+      19.48,
+      19.72,
+      20.04,
+      20.28,
+      20.6,
+      20.84,
+      21.16,
+      21.4
      ]
     ]
    ]
   },
   "f4reveal": {
-   "dur": 79.47,
+   "dur": 68.02,
    "lines": [
     [
      "f4x1",
@@ -1153,31 +1111,6 @@
       66.32,
       66.64,
       66.96
-     ]
-    ],
-    [
-     "f4x7",
-     [
-      68.32,
-      69.08,
-      69.84,
-      70.16,
-      71.12,
-      71.44,
-      71.68,
-      72.16,
-      72.72,
-      72.96,
-      73.92,
-      74.24,
-      75.44,
-      75.76,
-      76.0,
-      76.8,
-      77.28,
-      77.84,
-      78.32,
-      78.56
      ]
     ]
    ]
