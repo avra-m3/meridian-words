@@ -7,9 +7,7 @@ const LINES = {}, CHUNKS = {};
 const audio = new Audio();
 audio.preload = "auto";
 let soundOn = true, skipLine = null;
-const clips = {};
-// Reads the floors' narration. Every audio file is fetched up front as a blob, so playback starts with no load gap. A
-// chunk not yet recorded gets evenly spread word times, and the page runs it on its clock.
+// Unrecorded lines use an evenly paced caption clock.
 export async function loadNarration(numbers) {
   const all = await Promise.all(numbers.map((n) => fetch(`narration/floor${n}.json`).then((r) => r.json())));
   for (const { lines, chunks, timing } of all) {
@@ -23,9 +21,6 @@ export async function loadNarration(numbers) {
         return at;
       });
       CHUNKS[c] = { dur: +t.toFixed(2), lines: placed, silent: true };
-    }
-    for (const c of Object.keys(timing)) {
-      fetch(`audio/${c}.mp3`).then((r) => r.ok ? r.blob() : null).then((b) => { if (b) clips[c] = URL.createObjectURL(b); }).catch(() => {});
     }
   }
 }
@@ -49,21 +44,23 @@ export function speak(id, onCue) {
   return new Promise((resolve) => {
     let done = false, shown = -1, spans = [], said = 0, useAudio = soundOn && !silent, base = 0, t0 = performance.now();
     let lastT = -1, lastMove = performance.now(), endTimer = null;
-    const time = () => useAudio ? audio.currentTime : base + (performance.now() - t0) / 1000;
-    const toClock = () => { if (!useAudio) return; base = audio.currentTime || 0; t0 = performance.now(); useAudio = false; audio.pause(); };
+    let ready = false, src;
+    const time = () => !useAudio ? base + (performance.now() - t0) / 1000 : ready ? audio.currentTime : base;
+    const toClock = () => { if (done || !useAudio) return; base = time(); t0 = performance.now(); useAudio = false; audio.pause(); };
     const finish = () => {
       if (done) return;
       done = true;
       clearTimeout(endTimer);
-      audio.onended = audio.onerror = null;
+      audio.onended = audio.onerror = audio.onloadedmetadata = null;
       audio.pause();
+      if (src) URL.revokeObjectURL(src);
       skipLine = null;
       resolve();
     };
     skipLine = () => {
       const next = cues[shown + 1];
       if (!next) { finish(); return; }
-      if (useAudio) audio.currentTime = next[0];
+      if (useAudio && ready) audio.currentTime = next[0];
       else { base = next[0]; t0 = performance.now(); }
     };
     const tick = () => {
@@ -80,13 +77,26 @@ export function speak(id, onCue) {
       } else if (t >= dur + 0.55) { finish(); return; }
       requestAnimationFrame(tick);
     };
-    if (useAudio) {
-      audio.src = clips[id] || `audio/${id}.mp3`;
-      audio.onended = () => { endTimer = setTimeout(finish, 550); };
-      audio.onerror = toClock;
-      const p = audio.play();
-      if (p && p.catch) p.catch(toClock);
+    // A local blob stays seekable even on a static server without byte-range requests.
+    async function playClip() {
+      try {
+        const res = await fetch(`audio/${id}.mp3`);
+        if (!res.ok) { toClock(); return; }
+        const blob = await res.blob();
+        if (done || !useAudio) return;
+        audio.onloadedmetadata = () => {
+          if (done || !useAudio) return;
+          ready = true;
+          audio.currentTime = base;
+          audio.play().catch(toClock);
+        };
+        audio.onended = () => { endTimer = setTimeout(finish, 550); };
+        audio.onerror = toClock;
+        src = URL.createObjectURL(blob);
+        audio.src = src;
+      } catch { toClock(); }
     }
+    if (useAudio) void playClip();
     tick();
   });
 }
@@ -95,5 +105,5 @@ $("sound").addEventListener("click", () => {
   soundOn = !soundOn;
   $("sound").textContent = soundOn ? "Sound on" : "Sound off";
   $("sound").setAttribute("aria-pressed", soundOn);
-  if (!soundOn) audio.pause();
+  audio.muted = !soundOn;
 });

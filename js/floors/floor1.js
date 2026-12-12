@@ -3,6 +3,7 @@ import { $, box, camera, canvasTex, closeFloor, halo, haloTex, keyLight, mat, op
 import { backOut, ease, sleep, tween } from "../motion.js";
 import { makeAdviser, makeCabinet, makeChair, makeClock, makeCoatStand, makeCooler, makeDesk, makeEnvelope, makePhone, makePlant, makeTypewriter, paperM, poseAdviser, sitAndThink, woodDark } from "../props.js";
 import { carpetTex, ceilingTex, city, makeLift, plaster, skirtM, trimM, wallWithDoor } from "../tower.js";
+import { opening, slip, dial } from "./dispatch-slip.js";
 import { speak } from "../narration.js";
 import { addHistory, choose, clearStage, endings, findEnding, goFloor, labels, revealButtons, setClock } from "../hud.js";
 
@@ -372,13 +373,12 @@ function resetFloor1() {
   E1.group.position.copy(ENV_OUT); E1.group.visible = false; E1.group.rotation.z = 0; E1.stamp.visible = false; deskBook.visible = false;
   shelfManual.visible = true; mortar.visible = false; certificate.visible = false; clock.run = false;
 }
-async function intro() {
-  await speak("intro");
-  choose([["Thinking about the word", () => watch("think")], ["Fetching the manual", () => watch("fetch")]]);
+function intro() {
+  opening("Your first word needs a stamp. Which takes longer: fetching the manual or thinking at the desk?",
+    [["Thinking at the desk", () => watch("think")], ["Fetching the manual", () => watch("fetch")]], "intro");
 }
 async function watch(b) {
-  await speak("watch");
-  await deliver(RUNS.built);
+  await Promise.all([speak("watch"), deliver(RUNS.built)]);
   await speak(b === "fetch" ? "right" : "wrong");
   choose([["Train a faster thinker", faster], ["Move the shelf to the desk", closer]]);
 }
@@ -386,25 +386,55 @@ async function faster() {
   clearStage();
   if (Math.abs(shelf.position.x - FAR) > 0.01) await moveShelf(FAR, 2.2);
   mortar.visible = certificate.visible = true;
-  await speak("faster1");
-  await deliver(RUNS.faster);
+  await Promise.all([speak("faster1"), deliver(RUNS.faster)]);
   findEnding("thinking", "The Thinking Ending");
   await speak("faster2");
-  if (endings[1].has("shelf")) choose([["See what it means", reveal]]);
-  else choose([["Try the other door", closer]]);
+  results();
 }
 async function closer() {
   clearStage();
-  mortar.visible = false;
+  mortar.visible = certificate.visible = false;
   await Promise.all([speak("closer1"), moveShelf(NEAR, 4.4)]);
   await deliver(RUNS.closer);
   findEnding("shelf", "The Short Walk");
   await speak("closer2");
-  choose([["What just happened?", reveal]]);
+  results();
+}
+
+function otherUpgrade() {
+  if (!endings[1].has("shelf")) return [["Move the shelf to the desk", closer]];
+  if (!endings[1].has("thinking")) return [["Train a faster thinker", faster]];
+  return [];
+}
+
+function results() {
+  choose([["Under the labels", reveal], ...otherUpgrade(), ["Set the shelf yourself", placement]]);
+}
+
+function placement() {
+  clearStage();
+  mortar.visible = certificate.visible = false;
+  const paper = slip("The adviser works at normal speed. Place the shelf, then send a word.");
+  const stops = ["Beside the desk", "One bay out", "Halfway across", "Three bays out", "At the far wall"];
+  const fraction = () => (shelf.position.x - NEAR) / (FAR - NEAR);
+  const position = dial(paper, "Shelf position", stops, Math.round(fraction() * 4), (i) => {
+    shelf.position.x = NEAR + (FAR - NEAR) * i / 4;
+    setPath();
+  });
+  choose([["Send the word", async () => {
+    const i = position();
+    $("caption").hidden = true;
+    const fetch = RUNS.closer.fetch + (RUNS.built.fetch - RUNS.closer.fetch) * fraction();
+    const run = { label: "Your shelf", fetch, think: RUNS.built.think };
+    await deliver(run);
+    if (i === 0) findEnding("shelf", "The Short Walk");
+    slip(stops[i] + ": " + fetch.toFixed(1) + " s fetching, " + run.think.toFixed(1) + " s thinking. Only the walk changed.");
+    results();
+  }]]);
 }
 async function reveal() {
   labels(true);
-  const more = !endings[1].has("thinking");
+  const more = endings[1].size < 2;
   $("nextNote").textContent = config.next + (more ? " One ending on this floor is still hidden." : " Both endings found.");
   revealButtons([]);
   await speak("reveal", (line) => { if (line === "reveal2") $("reveal").hidden = false; });
@@ -412,7 +442,7 @@ async function reveal() {
   $("caption").hidden = true;
   revealButtons([
     ["Take the lift to floor 2", () => goFloor(2), true],
-    ...(more ? [["Try the other door", faster]] : []),
+    ...otherUpgrade(),
     ["Replay floor 1", () => { endings[1].clear(); goFloor(1); }],
   ]);
 }
