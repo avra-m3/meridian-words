@@ -23,6 +23,7 @@ const pct = (s) => (s / floors[view.floor].scale * 100).toFixed(2) + "%";
 
 export function setClock(f, t) { $("time").textContent = (f + t).toFixed(1) + " s"; $("liveF").style.width = pct(f); $("liveT").style.width = pct(t); }
 const ran = new Map();
+export function clearHistory() { $("history").replaceChildren(); ran.clear(); }
 // A label already on the list keeps its row, which takes the new numbers.
 export function addHistory(run) {
   let row = ran.get(run.label);
@@ -112,7 +113,7 @@ export async function goFloor(n) {
     showFloor(n);
     scene.fog.near = F.camera.fog[0]; scene.fog.far = F.camera.fog[1];
     setFloorHud(n);
-    $("history").innerHTML = ""; ran.clear();
+    clearHistory();
     setClock(0, 0); showEndings();
     F.enter();
   };

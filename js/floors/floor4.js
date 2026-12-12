@@ -7,7 +7,7 @@ import { makeFramer, placeLabelsApart, placeTags, sizeOf, tagSize } from "../fra
 import { dressAdviser, makeAdviser, makeCabinet, makeChair, makeClock, makeCoatStand, makeCooler, makeEnvelope, makeFax, makePlant, oak, paperM, PEOPLE, poseAdviser, roomDesk, steel3 } from "../props.js";
 import { brass, carpetTex, ceilingTex, city, curtainWall, cutawayWall, floorDrop, makeLift, plaster, skirtM, trimM, wallWithDoor, windowView } from "../tower.js";
 import { skip, speak, speaking } from "../narration.js";
-import { addHistory, choose, clearStage, endings, findEnding, goFloor, labels, revealButtons, setClock } from "../hud.js";
+import { addHistory, choose, clearHistory, clearStage, endings, findEnding, goFloor, labels, revealButtons, setClock } from "../hud.js";
 import { faxRing, flick, paCall, stampSound } from "../sound.js";
 
 const config = {
@@ -22,7 +22,6 @@ const config = {
     ["Fax", "an expert not on the card: the processor works it out, and the list waits for the answer"],
   ],
   lesson: "The work stays. Only the telling goes. Every job still runs on each word's new numbers, so the card gets only a little quicker. What the processor gets back is its hands, for the work only it can do.",
-  next: "Floor 5 · coming next.",
 };
 
 // Two rooms for two screen shapes, one with four desks in each of two rows and one with two in each of four. A slot's
@@ -409,12 +408,12 @@ function drawBoard() {
   lines.slice(-2).forEach((l, i) => g.fillText(l, 34, 562 + i * 48));
   boardTex.needsUpdate = true;
 }
-// The board after a shift on the list: where a word's time went. Each bar grows as the narrator names it. Orange and blue
-// match the stopwatch.
+// The board and timecard both use the fastest completed word for each method on this shift.
 const TALLY = { hand: 0, slip: 0 };
 function drawTally() {
   // From the tall room's chair, the lift door and a column stand in front of the board's edges below the legend.
-  const [left, right] = L4.mode === "tall" ? [104, 880] : [34, boardTex.image.width - 34], scale = (right - left) / 6.8;
+  const [left, right] = L4.mode === "tall" ? [104, 880] : [34, boardTex.image.width - 34];
+  const scale = (right - left) / Math.max(6.8, ...Object.values(S.best).map((r) => r.f + r.t));
   const g = wipeBoard(), ink = "#23272f", orange = "#e8a33d", blue = "#6fa3c4";
   g.fillStyle = "#2f5fd0"; g.font = font(700, 64); g.fillText("WHERE THE TIME WENT", 34, 78);
   g.font = font(600, 44);
@@ -671,8 +670,12 @@ async function finishWord(E, mode) {
   if (!reduced) tween(0.25, (u) => { const k = 1 + 0.6 * Math.sin(u * Math.PI); E.stamp.scale.set(k, 1, k); });
   S.words++;
   if (mode === "slip") S.slipWords++;
-  const label2 = mode === "slip" ? "With the list" : "By hand", best = S.best[mode];
-  if (!best || W.f + W.t < best.f + best.t) { S.best[mode] = { f: W.f, t: W.t }; addHistory({ label: label2, fetch: W.f, think: W.t }); }
+  // The clerk reads the recording word automatically. Only player trials count on the timecard.
+  const best = S.best[mode];
+  if (mode !== "record" && (!best || W.f + W.t < best.f + best.t)) {
+    S.best[mode] = { f: W.f, t: W.t };
+    addHistory({ label: mode === "slip" ? "With the list" : "By hand", fetch: W.f, think: W.t });
+  }
   for (let k = 0; k < 8; k++) if (k !== 7) STAFF[k].A.watch = S.mode === "slip" ? null : camera.position;
   drawBoard();
   const from = E.group.position.clone(), to = tubeMouth(), top = to.clone().setY(4.4);
@@ -739,7 +742,7 @@ async function recordWord() {
   }
   clerk.busy = false; S.said = "";
   hint("");
-  await finishWord(E1, "hand");
+  await finishWord(E1, "record");
 }
 // With the list: one press, then the office works down it. The player's hands are free for the fax.
 async function slipWord() {
@@ -881,6 +884,7 @@ async function f4Intro() {
 async function f4Shift(pad = true, opening = null) {
   clearStage();
   resetFloor4();
+  S.best = {}; clearHistory();
   setClock(0, 0);
   S.pad = pad; R4.padG.visible = pad;
   tagsBox.hidden = false;
@@ -913,13 +917,13 @@ async function f4Shift(pad = true, opening = null) {
   airOn(false);
   await until(() => !R.talking);
   react = null;
-  await speak(won ? "f4win" : pad ? "f4lose" : "f4voice", (line) => {
-    if (line === "f4w1") { showTally(); growBar("hand"); }
-    if (line === "f4w2") growBar("slip");
-  });
+  showTally();
+  for (const mode of Object.keys(S.best)) growBar(mode);
+  if (won && S.best.hand) await speak("f4win");
+  else await speak(won ? "f4s3" : pad ? "f4lose" : "f4voice");
   if (won) findEnding("slip", "Standing Orders");
   else findEnding("hoarse", "Hoarse");
-  choose(won ? [["What just happened?", reveal4], ["Run it again", again("f4again", true)]] : [["What just happened?", reveal4], ["Use the pad this time", again("f4again", true)]]);
+  choose([["What just happened?", reveal4], ["Clock out", clockOut], [won ? "Run it again" : "Use the pad this time", again("f4again", true)]]);
 }
 // The head turns to the board. In the wide room the board sits left of centre, clear of the stopwatch.
 function showTally() {
@@ -929,6 +933,26 @@ function showTally() {
 }
 const backToRoom = () => { aim(null); TALLY.hand = TALLY.slip = 0; drawBoard(); };
 const again = (id, pad) => async () => { clearStage(); hint(""); backToRoom(); await toDesk(); await speak(id); $("caption").hidden = true; await f4Shift(pad); };
+async function clockOut() {
+  const card = $("start").querySelector("p");
+  const stamped = document.createElement("strong");
+  stamped.textContent = `${S.words} words stamped.`;
+  card.replaceChildren(stamped);
+  for (const [mode, label] of [["hand", "By hand"], ["slip", "With the list"]]) {
+    const run = S.best[mode];
+    const time = run ? `${(run.f + run.t).toFixed(1)} s at best (${run.f.toFixed(1)} s waiting).` : "no timed word.";
+    card.append(document.createElement("br"), `${label}: ${time}`);
+  }
+  $("caption").hidden = true;
+  await goFloor(0);
+  const start = $("start"), title = start.querySelector("h1");
+  start.querySelector(".k").textContent = "Meridian Words Ltd. · Floor 04 timecard";
+  title.textContent = "Clocked out";
+  start.hidden = false;
+  document.body.classList.add("at-start");
+  title.tabIndex = -1;
+  title.focus();
+}
 // Each label appears as the narrator names what it stands for.
 const NAMED = { f4x2: "aTeam4", f4x3: "aMic4", f4x4: "aSlip4", f4x5: "aBoard4", f4x6: "aFax4" };
 async function reveal4() {
@@ -943,17 +967,17 @@ async function reveal4() {
   rise();
   if (!routeM.opacity) showRoute(true);
   const more = !(endings[4].has("slip") && endings[4].has("hoarse"));
-  $("nextNote").textContent = config.next + (more ? " One ending on this floor is still hidden." : " Both endings found.");
+  $("nextNote").textContent = "End of shift. Your timecard is at reception." + (more ? " One ending is still hidden." : " Both endings found.");
   revealButtons([]);
   await speak("f4reveal", (line) => {
     if (NAMED[line]) $(NAMED[line]).classList.add("on");
-    if (line === "f4x7") $("reveal").hidden = false;
   });
   labels(true);
   $("reveal").hidden = false;
   $("caption").hidden = true;
   revealButtons([
-    [endings[4].has("slip") ? "Read it all out by hand" : "Use the pad this time", endings[4].has("slip") ? again("f4byhand", false) : again("f4again", true), true],
+    ["Clock out at reception", clockOut, true],
+    [S.slipWords ? "Read it all out by hand" : "Use the pad this time", S.slipWords ? again("f4byhand", false) : again("f4again", true)],
     ["Replay floor 4", () => { endings[4].clear(); goFloor(4); }],
     ["Back to floor 3", () => goFloor(3)],
   ]);
@@ -1008,7 +1032,7 @@ closeFloor(4, opened);
 
 export default {
   ...config, camera: camera4, lift, start: f4Intro,
-  enter() { S.best = {}; resetFloor4(); H4.up = 0; upperWalls[L4.mode].visible = true; H4.look.copy(H4.rest); H4.f = H4.fov; camera.clearViewOffset(); },
+  enter() { resetFloor4(); H4.up = 0; upperWalls[L4.mode].visible = true; H4.look.copy(H4.rest); H4.f = H4.fov; camera.clearViewOffset(); },
   leave() { tagsBox.hidden = true; $("slip4").hidden = true; hint(""); setLive(false); S.on = false; document.body.style.cursor = ""; },
   frame(t, dt) {
     for (const s of STAFF) poseAdviser(s.A, t, dt);

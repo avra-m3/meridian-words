@@ -60,8 +60,9 @@ requestAnimationFrame(frame);
 // ---------- Keys and start ----------
 addEventListener("keydown", (e) => {
   if (!$("start").hidden) {
-    if (e.key === "Enter") begin(linked.number);
-    else if (+e.key >= 1 && floors[e.key]) begin(+e.key);
+    if (e.repeat || (e.key === "Enter" && e.target.closest("button"))) return;
+    const n = e.key === "Enter" ? linked.number : +e.key;
+    if (n >= 1 && floors[n]) { e.preventDefault(); begin(n); }
     return;
   }
   if (e.key === " " && isRiding()) { e.preventDefault(); skipRide(); return; }
@@ -74,6 +75,7 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("pointerdown", () => { if (isRiding()) skipRide(); });
 function begin(n) {
+  if ($("start").hidden) return;
   $("start").hidden = true;
   document.body.classList.remove("at-start");
   unlockAudio(); unlockSound();
