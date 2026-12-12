@@ -7,6 +7,7 @@ import { dressAdviser, laminate, makeAdviser, makeCabinet, makeCat, makeChair, m
 import { asphaltTex, boardsTex, brickTex, carpetTex, city, curtainWall, cutawayWall, floorDrop, makeHoist, makeLift, plaster, skirtM, slabTex, traffic, trimM, wallWithDoor, windowView } from "../tower.js";
 import { parkCar } from "../lift.js";
 import { speak, speaking } from "../narration.js";
+import { withCover } from "./desk-times.js";
 import { addHistory, choose, clearStage, endings, findEnding, goFloor, labels, revealButtons, setClock } from "../hud.js";
 
 const config = {
@@ -967,16 +968,15 @@ function makeReact() {
   return R;
 }
 
-let f3Tries = 0, f3Replayed = false;
+let f3Replayed = false;
 async function f3Intro() {
-  f3Tries = 0; f3Replayed = false;
+  f3Replayed = false;
   await speak("f3intro");
   $("caption").hidden = true;
   await f3Shift();
 }
 async function f3Shift() {
   clearStage();
-  f3Tries++;
   const R = react = makeReact();
   let cur = { i: 0, faxTimes: [] };
   const timer = setInterval(() => R.tick(cur), 250);
@@ -997,8 +997,9 @@ async function f3Shift() {
   R.hold = true;
   await until(() => !R.talking);
   react = null;
-  const mine = { label: f3Tries > 1 ? `Your night (${f3Tries})` : "Your night", fetch: st.mov, think: st.th };
-  addHistory(mine);
+  addHistory({ label: "Your night", fetch: st.mov, think: st.th });
+  const covered = withCover(st, T3);
+  addHistory({ label: "You with cover", ...covered });
   const T = Math.round((st.mov + st.th) * 10) / 10;
   if (!f3Replayed) {
     await speak(T <= ENGINE.total + 1 ? "f3afterAhead" : "f3afterBehind");
@@ -1009,7 +1010,14 @@ async function f3Shift() {
   await speak(beat ? "f3lose" : st.swaps > 2 ? "f3win" : "f3winLate");
   if (beat) findEnding("beat", "Employee of the Month");
   else findEnding("second", "Second Place");
-  choose([["What just happened?", reveal3]]);
+  $("caption").hidden = true;
+  const h = $("hint3");
+  const faxCount = st.faxes === 1 ? "1 fax" : `${st.faxes} faxes`;
+  h.textContent = st.swaps
+    ? `Keep your seating plan. You still send ${faxCount}. With interns covering the desks, each move pauses work for ${T3.ROUND} s instead of ${T3.SWAP} s. You save ${covered.saved.toFixed(1)} s.`
+    : `Nobody moved, so cover saves no time. You sent ${faxCount}. Try seating the advisers the letter calls for.`;
+  h.hidden = false;
+  choose([["What just happened?", reveal3], ["Try another seating plan", f3Again]]);
 }
 // The narrator's night. His lines wait for their moments: the night pauses for him at the letter and before his
 // move, never on the clock, and "there they go" starts as the chairs do.
@@ -1032,12 +1040,14 @@ async function f3Replay() {
   addHistory({ label: "The narrator", fetch: st.mov, think: st.th });
 }
 async function f3Again() {
+  $("hint3").hidden = true;
   clearStage();
   await speak("f3again");
   $("caption").hidden = true;
   await f3Shift();
 }
 async function reveal3() {
+  $("hint3").hidden = true;
   // The mover label follows someone the last night moved into the office, else Margaret.
   L3.mover = STAFF.find((s, i) => i >= 4 && inOffice(s)) || STAFF[4];
   labels(true);
