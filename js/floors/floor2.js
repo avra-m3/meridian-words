@@ -5,6 +5,7 @@ import { $, box, camera, canvasTex, closeFloor, halo, keyLight, mat, openFloor, 
 import { backOut, ease, lerp, sleep, tween } from "../motion.js";
 import { makeAbacus, makeAdviser, makeCabinet, makeCat, makeChair, makeClock, makeCoatStand, makeCooler, makeEnvelope, makeFax, makeFaxPage, makeLadder, makeLibrary, makePhone, makePlant, makeRug, makeVan, paperM, poseAdviser, roomDesk, sitAndThink, steel3, walkTo, wood, woodDark } from "../props.js";
 import { asphaltTex, block, boardsTex, brickTex, carpetTex, city, curtainWall, floorDrop, makeHoist, makeLift, plaster, skirtM, slabTex, trimM, wallWithDoor, windowView } from "../tower.js";
+import { opening, slip, dial } from "./dispatch-slip.js";
 import { speak } from "../narration.js";
 import { addHistory, choose, clearStage, endings, findEnding, goFloor, labels, revealButtons, setClock } from "../hud.js";
 
@@ -462,30 +463,53 @@ async function faxRun() {
   await sleep(0.4);
 }
 
-async function f2Intro() {
-  await speak("f2intro");
-  choose([["Drive them over", drive], ["Send a fax", fax]]);
+function f2Intro() {
+  opening("One word needs an adviser across town. Fetch the adviser and their manuals, or send the question to their desk?",
+    [["Send the van", drive], ["Fax the question", fax]], "f2intro");
 }
 async function drive() {
   clearStage();
-  await speak("f2drive1");
-  await driveRun();
+  await Promise.all([driveRun(), speak("f2drive1")]);
   findEnding("drive", "The Traffic Ending");
   await speak("f2drive2");
-  if (endings[2].has("fax")) choose([["See what it means", reveal2]]);
-  else choose([["Try the other door", fax]]);
+  routes();
 }
 async function fax() {
   clearStage();
-  await speak("f2fax1");
-  await faxRun();
+  await Promise.all([faxRun(), speak("f2fax1")]);
   findEnding("fax", "One Page Each Way");
   await speak("f2fax2");
-  choose([["What just happened?", reveal2]]);
+  routes();
+}
+
+function otherRoute() {
+  if (!endings[2].has("fax")) return [["Try the fax", fax]];
+  if (!endings[2].has("drive")) return [["Try the van", drive]];
+  return [];
+}
+
+function routes() {
+  choose([["Under the labels", reveal2], ...otherRoute(), ["Price a stack of words", () => quote(8)]]);
+}
+
+function quote(count) {
+  const paper = slip("The same adviser must stamp every word, one at a time. If you send the van, they stay for the whole stack. Which route finishes first?");
+  const sizes = Array.from({ length: 12 }, (_, i) => i === 0 ? "1 word" : `${i + 1} words`);
+  const size = dial(paper, "Stack", sizes, count - 1);
+  const price = (byVan) => {
+    const n = size() + 1;
+    const van = RUNS.drive.fetch + n * RUNS.drive.think, fax = n * (RUNS.fax.fetch + RUNS.fax.think);
+    const faster = van < fax ? "van" : "fax";
+    const saved = Math.abs(van - fax).toFixed(1);
+    const result = byVan === (van < fax) ? "Good booking." : "Try the other route.";
+    slip(`${result} For ${sizes[n - 1]}: van ${van.toFixed(1)} s, fax ${fax.toFixed(1)} s. The ${faster} saves ${saved} s. The van travels once; a fax makes the round trip for every word.`);
+    choose([["Change the stack", () => quote(n)], ["Under the labels", reveal2], ...otherRoute()]);
+  };
+  choose([["Book one van", () => price(true)], ["Fax each word", () => price(false)], ["Under the labels", reveal2]]);
 }
 async function reveal2() {
   labels(true);
-  const more = !endings[2].has("drive");
+  const more = endings[2].size < 2;
   $("nextNote").textContent = config.next + (more ? " One ending on this floor is still hidden." : " Both endings found.");
   revealButtons([]);
   await speak("f2reveal", (line) => { if (line === "f2r2") $("reveal").hidden = false; });
@@ -493,7 +517,7 @@ async function reveal2() {
   $("caption").hidden = true;
   revealButtons([
     ["Take the lift to floor 3", () => goFloor(3), true],
-    ...(more ? [["Try the other door", drive]] : []),
+    ...otherRoute(),
     ["Replay floor 2", () => { endings[2].clear(); goFloor(2); }],
     ["Back to floor 1", () => goFloor(1)],
   ]);
